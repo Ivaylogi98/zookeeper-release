@@ -28,6 +28,7 @@ templates:
   log4j.properties: config/log4j.properties
   myid.erb: config/myid
   zoo.cfg.erb: config/zoo.cfg
+  post-start.erb: bin/post-start
 
 properties:
   listen_address:
