@@ -2,6 +2,7 @@ package main
 
 import (
   "fmt"
+  "log"
   "os"
   "strings"
   "time"
@@ -14,7 +15,33 @@ func main() {
   zksStr := os.Getenv("ZOOKEEPER_SERVERS")
   zks := strings.Split(zksStr, ",")
 
-  conn, _, err := zk.Connect(zks, time.Second)
+  var conn *zk.Conn
+  var err error
+
+  maxRetries := 5
+  for attempt := 1; attempt <= maxRetries; attempt++ {
+    conn, _, err = zk.Connect(zks, 10*time.Second)
+    if err != nil {
+      log.Printf("Attempt %d/%d: failed to connect: %v", attempt, maxRetries, err)
+      if attempt < maxRetries {
+        time.Sleep(time.Duration(attempt*5) * time.Second)
+      }
+      continue
+    }
+    // Wait briefly for session to establish and verify connectivity
+    time.Sleep(2 * time.Second)
+    _, _, testErr := conn.Get("/")
+    if testErr == nil {
+      break
+    }
+    log.Printf("Attempt %d/%d: connected but cluster not ready: %v", attempt, maxRetries, testErr)
+    conn.Close()
+    conn = nil
+    err = testErr
+    if attempt < maxRetries {
+      time.Sleep(time.Duration(attempt*5) * time.Second)
+    }
+  }
   panicIfErr(err, "connect")
 
   defer conn.Close()
